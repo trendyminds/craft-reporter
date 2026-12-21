@@ -2,6 +2,8 @@
 {% set title = "Exports" %}
 
 {% block content %}
+	{% paginate reportsQuery as pageInfo, reports %}
+
 	{% if reports | length == 0 %}
 		<div class="tw-py-5 tw-text-center tw-max-w-2xl tw-mx-auto">
 			<svg xmlns="http://www.w3.org/2000/svg" class="tw-mx-auto tw-h-24 tw-w-24 tw-text-gray-300" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
@@ -27,6 +29,7 @@
 				</thead>
 				<tbody>
 					{% for report in reports %}
+						{% set uploader = report.getUploader() %}
 						<tr>
 							<td>
 								<a href="{{ report.getCpEditUrl() }}" class="tw-flex tw-items-center tw-gap-2">
@@ -37,8 +40,8 @@
 							<td>{{ report.formattedSize }}</td>
 							<td>{{ report.dateCreated | timestamp('short') }}</td>
 							<td>
-								{% if report.getUploader() %}
-									<a href="{{ report.getUploader().getCpEditUrl }}" class="tw-flex tw-items-center tw-gap-2">
+								{% if uploader %}
+									<a href="{{ uploader.getCpEditUrl() }}" class="tw-flex tw-items-center tw-gap-2">
 										<div class="
 											tw-rounded-full
 											tw-h-9 tw-w-9
@@ -46,9 +49,9 @@
 											[&_.elementthumb]:tw-h-9 [&_.elementthumb]:tw-w-9
 											[&_.elementthumb]:tw-object-cover [&_.elementthumb]:tw-rounded-full [&_.elementthumb]:tw-overflow-hidden
 										">
-											{{ report.getUploader().getThumbHtml(36) | raw }}
+											{{ uploader.getThumbHtml(36) | raw }}
 										</div>
-										{{ report.getUploader().name }}
+										{{ uploader.name }}
 									</a>
 								{% endif %}
 							</td>
@@ -66,6 +69,16 @@
 					{% endfor %}
 				</tbody>
 			</table>
+		</div>
+
+		<div id="footer" class="flex">
+			<div id="count-container" class="light flex-grow">
+				{% include '_includes/pagination' with {
+					pageInfo: pageInfo,
+					itemLabel: 'export',
+					itemsLabel: 'exports',
+				} %}
+			</div>
 		</div>
 	{% endif %}
 {% endblock %}

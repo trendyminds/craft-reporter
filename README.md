@@ -90,6 +90,42 @@ return [
 ];
 ```
 
+## 🏎 Loading Related Data per Batch
+
+Eager loading (`'with'` in `criteria`) covers most relations. When a transformer needs data eager loading can't reach, such as the entries that point *to* each element, querying it inside the transformer runs a query for every row. Use the optional `beforeBatch` key instead. Reporter calls it with each batch of elements (see `batchSize`) before they're transformed, so the lookup takes a few queries per batch.
+
+Keep the result in a variable the transformer shares by reference. The report's function also runs when the Reports page lists your reports, so do the work inside `beforeBatch`, not before the `return`.
+
+```php
+'buildings' => function () {
+    $locationsByBuilding = [];
+
+    return [
+        'name' => 'Buildings',
+        'elementType' => Entry::class,
+        'criteria' => ['section' => 'buildings'],
+        'beforeBatch' => function (array $buildings) use (&$locationsByBuilding) {
+            $locations = Entry::find()
+                ->section('locations')
+                ->building($buildings)
+                ->with(['building'])
+                ->all();
+
+            $locationsByBuilding = collect($locations)
+                ->groupBy(fn (Entry $location) => $location->building[0]->id)
+                ->all();
+        },
+        'transformer' => function (Entry $building) use (&$locationsByBuilding) {
+            return [
+                'id' => $building->id,
+                'title' => $building->title,
+                'locations' => collect($locationsByBuilding[$building->id] ?? [])->pluck('title')->join(', '),
+            ];
+        },
+    ];
+},
+```
+
 <img src="docs/export.png" width="1200" alt="The exports screen that is displayed when you have not exported any reports yet.">
 
 ## 🤝 Contributing

@@ -1,5 +1,18 @@
 # Release Notes for Reporter
 
+## Unreleased
+
+### Added
+- An optional `beforeBatch` report setting that's called with each batch of elements before they're transformed, so a report can load related data in a few queries per batch instead of one per row
+- `Reporter::writeReport()` writes a report's CSV to a path; the export job uses it
+
+### Changed
+- Exports no longer run an extra query and transform the first element twice to build the CSV headers; the headers come from the first row written
+- The Exports page is paginated (50 per page, newest first) and eager-loads each export's uploader instead of loading every export at once
+
+### Fixed
+- Exporting a report whose query returns no elements no longer fails with a type error from the transformer; it saves a CSV with no rows
+
 ## 3.0.0 - 2026-10-08
 
 ### Added

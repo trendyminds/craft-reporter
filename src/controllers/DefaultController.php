@@ -35,7 +35,7 @@ class DefaultController extends Controller
     }
 
     /**
-     * The list of all exported reports that can be downloaded.
+     * The list of all exported reports that can be downloaded, newest first. The template paginates the query.
      */
     public function actionExports()
     {
@@ -44,7 +44,12 @@ class DefaultController extends Controller
         $folderVolume = Reporter::getInstance()->getExportPath();
 
         return $this->renderTemplate('reporter/exports', [
-            'reports' => Asset::find()->folderId($folderVolume->id)->filename('*.csv')->all(),
+            'reportsQuery' => Asset::find()
+                ->folderId($folderVolume->id)
+                ->filename('*.csv')
+                ->orderBy(['dateCreated' => SORT_DESC])
+                ->with(['uploader.photo'])
+                ->limit(50),
         ]);
     }
 
