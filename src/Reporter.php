@@ -8,6 +8,8 @@ use craft\base\Plugin;
 use craft\events\RegisterUrlRulesEvent;
 use craft\models\VolumeFolder;
 use craft\web\UrlManager;
+use League\Fractal\Manager;
+use League\Fractal\Resource\Collection;
 use yii\base\Event;
 
 class Reporter extends Plugin
@@ -79,7 +81,8 @@ class Reporter extends Plugin
      * Returns the data for a report given a report handle
      *
      * @param  string  $report  The name of the report to fetch
-     * @return object An object containing the query and transformer to use when iterating over each row
+     * @return object An object containing the query, the transformer to use when iterating over each row,
+     *                and the optional beforeBatch callback
      */
     public function getReportData(string $report): object
     {
@@ -92,7 +95,60 @@ class Reporter extends Plugin
         return (object) [
             'query' => $query,
             'transformer' => $config['transformer'],
+            'beforeBatch' => $config['beforeBatch'] ?? null,
         ];
+    }
+
+    /**
+     * Writes a report to a CSV file, one batch of elements at a time
+     *
+     * @param  string  $report  The name of the report to write
+     * @param  string  $path  The file to write the CSV to
+     * @param  callable|null  $onProgress  Called after each batch with the number of elements processed and the total
+     */
+    public function writeReport(string $report, string $path, ?callable $onProgress = null): void
+    {
+        $data = $this->getReportData($report);
+
+        // count() ignores limit and offset, so apply them ourselves to get the number of rows the batch will return
+        $total = max(0, $data->query->count() - ($data->query->offset ?? 0));
+
+        if ($data->query->limit !== null) {
+            $total = min($total, $data->query->limit);
+        }
+
+        $processed = 0;
+        $hasHeaders = false;
+        $output = fopen($path, 'w');
+
+        foreach ($data->query->batch($this->getSettings()->batchSize) as $elements) {
+            // Let the report load whatever this batch needs in a few queries instead of one per element
+            if ($data->beforeBatch) {
+                ($data->beforeBatch)($elements);
+            }
+
+            $resource = new Collection($elements, $data->transformer);
+            $rows = (new Manager)->createData($resource)->toArray()['data'];
+
+            // Filter out any empty arrays (in case the user is returning an empty array to skip over it)
+            foreach (collect($rows)->filter()->values()->all() as $row) {
+                // The first row's keys become the CSV's headers
+                if (! $hasHeaders) {
+                    fputcsv($output, array_keys($row));
+                    $hasHeaders = true;
+                }
+
+                fputcsv($output, $row);
+            }
+
+            $processed += count($elements);
+
+            if ($onProgress) {
+                $onProgress($processed, $total);
+            }
+        }
+
+        fclose($output);
     }
 
     /**
