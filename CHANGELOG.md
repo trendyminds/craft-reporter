@@ -1,6 +1,6 @@
 # Release Notes for Reporter
 
-## Unreleased
+## 3.1.0 - 2026-12-21
 
 ### Added
 - An optional `beforeBatch` report setting that's called with each batch of elements before they're transformed, so a report can load related data in a few queries per batch instead of one per row
